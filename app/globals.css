@@ -1,0 +1,177 @@
+@import "tailwindcss";
+
+/* ---------- Design tokens ---------- */
+@theme {
+  --color-bg: #0e0e0c;
+  --color-surface: #1a1a17;
+  --color-ink: #ede8e0;
+  --color-muted: #8a8580;
+  --color-amber: #d9a441;
+  --color-numeral: #161613;
+  --color-line: rgba(138, 133, 128, 0.3);
+
+  --font-serif: var(--font-instrument-serif), "Times New Roman", serif;
+  --font-sans: var(--font-inter-tight), system-ui, sans-serif;
+
+  --ease-hs-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-hs-inout: cubic-bezier(0.65, 0, 0.35, 1);
+
+  --radius-none: 0;
+}
+
+:root {
+  --dur-fast: 200ms;
+  --dur-base: 400ms;
+  --dur-slow: 700ms;
+  --dur-cinematic: 1200ms;
+  --margin: 24px;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --margin: 64px;
+  }
+}
+
+html {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+/* Lenis recommended styles */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis:not(.lenis-autoToggle).lenis-stopped {
+  overflow: clip;
+}
+.lenis [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+::selection {
+  background: var(--color-amber);
+  color: var(--color-bg);
+}
+
+/* Visible focus ring: 1px amber outline, 3px offset */
+:focus-visible {
+  outline: 1px solid var(--color-amber);
+  outline-offset: 3px;
+}
+
+/* ---------- Shared text styles ---------- */
+@utility label {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-weight: 500;
+  color: var(--color-muted);
+  @media (min-width: 768px) {
+    font-size: 12px;
+  }
+}
+
+@utility gutter-x {
+  padding-left: var(--margin);
+  padding-right: var(--margin);
+}
+
+/*
+ * Before hydration: elements that animate in on load are hidden only when JS
+ * is running (the "js" class is set by an inline script in layout.tsx), so the
+ * page never flashes the finished state. GSAP reveals them with autoAlpha.
+ */
+.js [data-reveal] {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .js [data-reveal] {
+    visibility: visible;
+  }
+}
+
+/* Form field: amber line draws in from the left on focus */
+.field-line {
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--dur-base) var(--ease-hs-out);
+}
+.field:focus-within .field-line {
+  transform: scaleX(1);
+}
+
+/* Primary button: off-white fill wipes in from the left, arrow nudges 6px */
+.btn-wipe {
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--dur-base) var(--ease-hs-out);
+}
+.btn-arrow {
+  transition: transform var(--dur-base) var(--ease-hs-out);
+}
+@media (hover: hover) and (min-width: 768px) {
+  .btn-primary:hover .btn-wipe {
+    transform: scaleX(1);
+  }
+  .btn-primary:hover .btn-arrow {
+    transform: translateX(6px);
+  }
+  .text-link:hover .btn-arrow {
+    transform: translateX(6px);
+  }
+}
+
+/* Projects: hover on the centred card only (desktop) */
+.card-zoom {
+  transition: transform 900ms var(--ease-hs-out);
+}
+.card-arrow {
+  transition: transform var(--dur-base) var(--ease-hs-out);
+}
+@media (hover: hover) and (min-width: 768px) {
+  [data-active="true"]:hover .card-zoom {
+    transform: scale(1.04);
+  }
+  [data-active="true"]:hover .card-arrow {
+    transform: translateX(8px);
+  }
+}
+
+/* Scroll cue: 1px line travelling down every 1.8s */
+@keyframes cue-travel {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(300%);
+  }
+}
+.cue-dot {
+  animation: cue-travel 1.8s var(--ease-hs-inout) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cue-dot {
+    animation: none;
+  }
+  .field-line,
+  .btn-wipe,
+  .btn-arrow,
+  .card-zoom,
+  .card-arrow {
+    transition-duration: var(--dur-fast);
+  }
+}
