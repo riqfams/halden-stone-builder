@@ -1,4 +1,5 @@
 export type Project = {
+  slug: string;
   num: string;
   name: string;
   place: string;
@@ -12,6 +13,7 @@ export type Project = {
 export const PROJECTS: Project[] = [
   {
     num: "01",
+    slug: "fenwick-lofts",
     name: "Fenwick Lofts",
     place: "Rotterdam, NL",
     city: "Rotterdam",
@@ -21,6 +23,7 @@ export const PROJECTS: Project[] = [
   },
   {
     num: "02",
+    slug: "calder-pavilion",
     name: "Calder Pavilion",
     place: "Oslo, Norway",
     city: "Oslo",
@@ -31,6 +34,7 @@ export const PROJECTS: Project[] = [
   },
   {
     num: "03",
+    slug: "ashgrove-residence",
     name: "Ashgrove Residence",
     place: "Melbourne, AU",
     city: "Melbourne",
@@ -40,6 +44,7 @@ export const PROJECTS: Project[] = [
   },
   {
     num: "04",
+    slug: "quarry-hall",
     name: "Quarry Hall",
     place: "Edinburgh, UK",
     city: "Edinburgh",
@@ -48,6 +53,15 @@ export const PROJECTS: Project[] = [
     alt: "Quarry Hall, a stone-clad hall lit by low northern sun",
   },
 ];
+
+/** The one project with a case-study page. */
+export const CASE_STUDY = {
+  slug: "calder-pavilion",
+  href: "/projects/calder-pavilion",
+  video: "/video/calder-timelapse.mp4",
+  posterStart: "/video/calder-poster-start.jpg",
+  posterEnd: "/video/calder-poster-end.jpg",
+} as const;
 
 export const STATEMENTS = [
   {

@@ -53,3 +53,11 @@ export function Alert({ className }: P) {
     </svg>
   );
 }
+
+export function Replay({ className }: P) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" focusable="false" className={className}>
+      <path d="M3.5 9a5.5 5.5 0 1 0 1.6-3.9M3.5 2.5v3h3" fill="none" stroke="currentColor" strokeWidth="1.2" />
+    </svg>
+  );
+}

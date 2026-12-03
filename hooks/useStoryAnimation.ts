@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type RefObject } from "react";
+import { useLayoutEffect, type RefObject } from "react";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
 import { DUR, EASE, MEDIA, type MediaConditions } from "@/lib/motion";
 
@@ -10,13 +10,13 @@ import { DUR, EASE, MEDIA, type MediaConditions } from "@/lib/motion";
  * statement with a time-based masked reveal.
  */
 export function useStoryAnimation(rootRef: RefObject<HTMLElement | null>, onIndex: (i: number) => void) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root) return;
     const mm = gsap.matchMedia();
 
     mm.add(MEDIA, (ctx) => {
-      const { desktop, reduce } = ctx.conditions as MediaConditions;
+      const { reduce } = ctx.conditions as MediaConditions;
       if (reduce) {
         onIndex(0);
         return;
@@ -27,13 +27,8 @@ export function useStoryAnimation(rootRef: RefObject<HTMLElement | null>, onInde
       const lines = items.map((el) => el.querySelector("[data-line]"));
       const subs = items.map((el) => el.querySelector("[data-sub]"));
 
-      // Only the first statement is visible at the start.
-      gsap.set(items, { autoAlpha: 0, y: 0 });
-      gsap.set(items[0], { autoAlpha: 1 });
-      gsap.set(lines, { yPercent: 100 });
-      gsap.set(lines[0], { yPercent: 0 });
-      gsap.set(subs, { opacity: 0 });
-      gsap.set(subs[0], { opacity: 1 });
+      // Initial state (only the first statement visible) comes from CSS (globals.css, "Story"),
+      // so nothing is written to the DOM here.
 
       let active = 0;
       onIndex(0);
@@ -63,8 +58,7 @@ export function useStoryAnimation(rootRef: RefObject<HTMLElement | null>, onInde
       const st = ScrollTrigger.create({
         trigger: root,
         start: "top top",
-        end: desktop ? "+=300%" : "+=240%",
-        pin: true,
+        end: "bottom bottom", // section height = 100svh + 300svh (desktop) / 240svh (mobile); stage is CSS-sticky
         scrub: true,
         animation: tl,
         invalidateOnRefresh: true,

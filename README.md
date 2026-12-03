@@ -1,7 +1,7 @@
 # Halden Stone Builders — cinematic concept site
 
-A one-page concept site for a **fictional** design-and-build company, made as a portfolio demo.
-Next.js (App Router) + TypeScript + Tailwind CSS v4, with GSAP ScrollTrigger for the scroll-linked motion and Lenis for smooth scrolling.
+A concept site for a **fictional** design-and-build company, made as a portfolio demo.
+Next.js 16 (App Router) + React 19.3 + TypeScript + Tailwind CSS v4, GSAP ScrollTrigger for scroll-linked motion, Lenis for smooth scrolling, React `<ViewTransition>` for the shared-element page transition.
 The hero building is plain inline SVG.
 
 ## Setup
@@ -13,73 +13,73 @@ npm run build    # production build
 npm run start    # serve the production build
 ```
 
-Requires Node 20+. Deploys to Vercel as-is (no environment variables).
+Requires Node 20+. Deploys to Vercel as-is (no environment variables). On Vercel, `metadataBase` picks up `VERCEL_PROJECT_PRODUCTION_URL`, so the Open Graph image URLs are absolute.
 
-### Images
+### Assets
 
-The site expects these files in `public/images/` (not included in this repo):
-
-| File | Ratio | Used in |
-| --- | --- | --- |
-| `calder-pavilion.jpg` | 6:5 | Projects card 02 |
-| `fenwick-lofts.jpg` | 6:5 | Projects card 01 |
-| `ashgrove-residence.jpg` | 6:5 | Projects card 03 |
-| `quarry-hall.jpg` | 6:5 | Projects card 04 |
-| `story-crew.jpg` | 3:4 | Story section (desktop ≥1360px) |
-
-Until they are added, each image slot shows the surface colour (`#1A1A17`) and the browser logs a 404.
+```
+public/images/   calder-pavilion.jpg, fenwick-lofts.jpg, ashgrove-residence.jpg, quarry-hall.jpg (6:5), story-crew.jpg (3:4)
+public/video/    calder-timelapse.mp4 (10 s, 1280×720, no audio), calder-poster-start.jpg, calder-poster-end.jpg
+public/building-finished.svg   static copy of the finished hero drawing (contact backdrop)
+app/icon.svg, app/apple-icon.png, app/opengraph-image.png, app/twitter-image.png
+```
 
 ## Folder structure
 
 ```
 app/
-  layout.tsx          fonts (next/font), metadata, pre-paint "js" class
-  page.tsx            header, five sections, footer, smooth scroll
-  globals.css         Tailwind import, design tokens (@theme), shared CSS motion
+  layout.tsx                       fonts, metadata (OG/Twitter), boot script, CSS preloader, Lenis
+  page.tsx                         home: header, five sections, footer, scroll restore
+  projects/calder-pavilion/page.tsx  case study
+  globals.css                      tokens, hero assembly CSS, preloader, view-transition CSS
 components/
-  Header.tsx          fixed header, nav (second row on mobile)
-  Hero.tsx            section 1 markup
-  BuildingSvg.tsx     isometric building geometry, one <g> per stage/part
-  Story.tsx           section 2 markup
-  Projects.tsx        section 3 markup
-  Numbers.tsx         section 4 markup
-  Contact.tsx         section 5 markup + form logic
-  SiteFooter.tsx      page footer
-  SmoothScroll.tsx    Lenis + ScrollTrigger sync, ScrollTrigger.refresh on fonts/images
-  Icons.tsx           inline SVG icons (all aria-hidden)
+  Header.tsx            same header everywhere (in-page anchors on home, routes elsewhere)
+  Hero.tsx              section 1 markup
+  BuildingSvg.tsx       isometric geometry, emitted as static SVG markup
+  Story.tsx  Projects.tsx  Numbers.tsx  Contact.tsx  SiteFooter.tsx
+  CardVideo.tsx         Calder card hover video
+  CaseStudyHero.tsx     case-study video hero (posters, play once, replay)
+  HomeScrollRestore.tsx restores the home scroll position on "Back to projects"
+  SmoothScroll.tsx      Lenis + ScrollTrigger sync; one ScrollTrigger.refresh after fonts and load
+  Icons.tsx
 hooks/
-  useHeroAnimation.ts      hero load-in, pinned assembly, glow, tilt, hover lift, cue fade
-  useStoryAnimation.ts     story pin, progress line, numeral parallax, statement switching
-  useProjectsAnimation.ts  horizontal pinned track + snapping (desktop), clip wipes (mobile)
-  useNumbersAnimation.ts   count-up, dividers, labels, ticker
-  useContactAnimation.ts   headline mask reveal + amber full stop
+  useHeroAnimation.ts  useStoryAnimation.ts  useProjectsAnimation.ts  useNumbersAnimation.ts  useContactAnimation.ts
 lib/
-  gsap.ts      plugin registration + the two brand eases ("hs-out", "hs-inout")
-  motion.ts    motion tokens and the shared matchMedia conditions
-  lenis.ts     shared Lenis handle (used by the project prev/next buttons)
-  content.ts   project data, story statements, stage names
+  gsap.ts (plugins + brand eases)  motion.ts (tokens, media conditions)  lenis.ts  navigation.ts  content.ts
+docs/audit/             audit report, Lighthouse results, screenshots
 ```
 
-## Where each section's animation lives
+## How the motion works
 
-Each hook builds its animations inside `gsap.matchMedia()` with three branches:
-`desktop` (≥768px, motion allowed), `mobile` (<768px, motion allowed) and `reduce` (prefers-reduced-motion).
-`mm.revert()` on unmount cleans up every tween, ScrollTrigger and pin. Event listeners and ticker callbacks are removed in the branch cleanup.
+**Pinned sections use CSS `position: sticky`, not ScrollTrigger pins.** Each pinned section is taller than the viewport and its stage is sticky:
 
-| Section | Hook | What it does |
+| Section | Height | Scroll distance |
 | --- | --- | --- |
-| Hero | `hooks/useHeroAnimation.ts` | Grid draws in centre-outward on load (40ms stagger), headline words rise 24px (90ms stagger). Pins for 300% of the viewport (200% on mobile). One scrubbed timeline drives foundation (0–20%), columns/slabs per storey (20–55%), glass + highlight sweep (55–80%) and roof + crown (80–100%). At 97% a time-based glow timeline plays: glow, lit windows and callouts. Desktop adds cursor tilt (±4°, lerp 0.08) and a 6px hover lift per part. The scroll cue fades over the first 80px. |
-| Story | `hooks/useStoryAnimation.ts` | Pins for 300% (240% on mobile). The amber progress line and the "02" numeral are scrubbed. Each third swaps the statement: the line rises through a mask (700ms), the sub-line fades in 200ms later, and the outgoing statement drifts up 40px and fades. |
-| Projects | `hooks/useProjectsAnimation.ts` | Desktop: pins, and scroll drives `translateX` of the track, snapping to each card. Scale, opacity, grayscale and image parallax are set every frame from each card's distance to the centre. The counter updates on snap. Mobile: each image frame reveals with a bottom-to-top `clip-path` wipe. |
-| Numbers | `hooks/useNumbersAnimation.ts` | At 40% in view (once): count-up over 1.6s, ease-out-quart, staggered 150ms. Dividers draw in, then labels fade in. On mobile each stat triggers on its own. The ticker drifts at 20px/s. |
-| Contact | `hooks/useContactAnimation.ts` | Headline lines rise through masks (120ms stagger), then the amber full stop scales in. Field focus lines and the button wipe are CSS (`app/globals.css`). |
+| Hero | 400svh desktop, 300svh mobile | 300svh desktop, 200svh mobile |
+| Story | 400svh desktop, 340svh mobile | 300svh desktop, 240svh mobile |
+| Projects | 100svh + track width, set in JS | horizontal track |
 
-Smooth scroll is in `components/SmoothScroll.tsx`. It drives Lenis from `gsap.ticker`, forwards Lenis scroll events to `ScrollTrigger.update`, and is skipped completely under reduced motion.
+ScrollTrigger only reads progress (`start: "top top"`, `end: "bottom bottom"`). There are no pin-spacers and no swap to `position: fixed`, so there is no layout shift and no jump when the iOS toolbar collapses.
+
+Every hook uses `gsap.matchMedia()` with `desktop` / `mobile` / `reduce` branches, runs in `useLayoutEffect`, and calls `mm.revert()` on unmount.
+
+| Section | Where | What |
+| --- | --- | --- |
+| Hero | `hooks/useHeroAnimation.ts` + `.hs-*` rules in `app/globals.css` | The building is driven by one custom property, `--p` (0–1), written once per scroll frame. Each SVG part declares its window (`--s`, `--d`) and CSS turns that into transform, opacity or stroke-dashoffset with `calc()` + `clamp()`: foundation 0–20%, columns and floors 20–55%, glass 55–80%, roof 80–100%. Load-in (grid centre-outward, headline word by word) is a CSS animation. The final glow is a class toggle with CSS transitions. Cursor tilt runs on desktop pointer devices; hover lift is CSS. |
+| Story | `hooks/useStoryAnimation.ts` | The progress line and the "02" numeral are scrubbed. Each third swaps the statement with a time-based masked reveal. The initial state comes from CSS. |
+| Projects | `hooks/useProjectsAnimation.ts`, `components/CardVideo.tsx` | Desktop: the track `translateX` is scrubbed and snaps per card, without inertia. Scale (1 / 0.86), dim (40%), grayscale (an opacity cross-fade to a grayscale copy) and image parallax follow distance from the centre. The Calder card plays the time-lapse on hover, on fine-pointer devices only. Mobile: stacked cards, each revealed by a cover that scales away. |
+| Numbers | `hooks/useNumbersAnimation.ts` | Count-up, dividers, labels; the ticker runs only while the section is visible. |
+| Contact | `hooks/useContactAnimation.ts` | Masked headline reveal and the amber full stop. Field lines and the button wipe are CSS. |
+| Case study | `components/CaseStudyHero.tsx` | After the page transition (and the preloader on a first visit): end poster → start poster → video plays once (muted, inline, `preload="metadata"`) and holds its last frame. There is a Replay button. Playback pauses when the hero is off screen. If the video fails to load, the end poster shows. Reduced motion: end poster only. |
+| Page transition | `<ViewTransition name="calder-hero">` in `Projects.tsx` and `CaseStudyHero.tsx`, CSS in `globals.css` | The card image morphs into the hero in 800ms with `cubic-bezier(.16,1,.3,1)`, and reverses on "Back to projects" (the home scroll position is restored first). Reduced motion: cross-fade only. No View Transitions API: the new page fades in. |
+| Preloader | `app/layout.tsx` + `.preloader` CSS | Pure CSS, at most 1.2s: the logo mark draws in amber, then the page reveals. A boot script skips it on repeat visits in the same session and under reduced motion. |
+
+Only transform, opacity and stroke-dashoffset are animated. Smooth scroll is skipped under reduced motion.
 
 ## Accessibility notes
 
-- One `h1` (hero). Landmarks: `header`, `nav`, `main`, `section`, `footer`.
-- The building SVG has `role="img"` and a descriptive `aria-label`. The faint copy behind the contact form, and all icons, are `aria-hidden`.
-- Every interactive element is a real `<a href>` or `<button>`, and the icon-only buttons have `aria-label`s. Touch targets are at least 44px.
-- The focus ring is a 1px amber outline at a 3px offset.
-- Reduced motion turns off pins and scrub. The hero shows stage 5, numbers show their final values, the ticker is static, the Story statements are listed, and the projects show as a grid.
+- One `h1` per page. Landmarks: `header`, `nav`, `main`, `section`, `footer`.
+- The building SVG has `role="img"` and an `aria-label`. Decorative SVG, the faint contact backdrop and the hover video are hidden from assistive tech.
+- Real `<a href>`, `<button>`, `<label>` elements everywhere. Icon-only buttons have `aria-label`s, and touch targets are at least 44px.
+- Focus ring: 1px amber outline at a 3px offset.
+- Reduced motion: no sticky scroll-jacking, no scrub. The hero shows stage 5, numbers show their final values, the ticker is static, Story and Projects are listed, and videos show posters.

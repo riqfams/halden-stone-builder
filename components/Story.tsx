@@ -15,8 +15,9 @@ export default function Story() {
       ref={root}
       id="story"
       aria-labelledby="story-title"
-      className="relative overflow-hidden bg-bg motion-safe:h-svh motion-safe:min-h-[640px] motion-reduce:pt-[200px] motion-reduce:pb-32"
+      className="relative bg-bg motion-safe:h-[340svh] md:motion-safe:h-[400svh]"
     >
+      <div className="relative overflow-hidden motion-safe:sticky motion-safe:top-0 motion-safe:h-svh motion-safe:min-h-[640px] motion-reduce:pt-[200px] motion-reduce:pb-32">
       <h2 id="story-title" className="sr-only">
         How we work
       </h2>
@@ -46,7 +47,7 @@ export default function Story() {
       </div>
       <ol className="absolute top-[200px] bottom-[96px] left-[calc(var(--margin)+24px)] m-0 hidden list-none flex-col justify-between p-0 md:top-[200px] md:bottom-[104px] md:motion-safe:flex">
         {STATEMENTS.map((s, i) => (
-          <li key={s.step} className={`label transition-colors duration-200 ${i === index ? "text-amber!" : ""}`}>
+          <li key={s.step} className={`label ${i === index ? "text-amber!" : ""}`}>
             {s.step}
           </li>
         ))}
@@ -92,6 +93,7 @@ export default function Story() {
         </div>
         <figcaption className="text-[13px] text-muted">Fig. 02 — Calder Pavilion, level 2 frame</figcaption>
       </figure>
+      </div>
     </section>
   );
 }

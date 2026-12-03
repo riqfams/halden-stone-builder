@@ -2,7 +2,7 @@ import { ArrowUp, LogoMark } from "./Icons";
 
 export default function SiteFooter() {
   return (
-    <footer className="gutter-x bg-bg">
+    <footer className="cv-auto gutter-x bg-bg">
       <div className="flex flex-col gap-2.5 border-t border-line pt-6 pb-8 text-xs leading-normal text-muted md:grid md:h-[88px] md:grid-cols-3 md:items-center md:gap-6 md:py-0">
         <span className="order-2 flex items-center gap-2.5 md:order-none">
           <LogoMark className="hidden h-4 w-4 md:block" />© 2026 Halden Stone Builders

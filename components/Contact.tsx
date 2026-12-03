@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
-import BuildingSvg from "./BuildingSvg";
 import { useContactAnimation } from "@/hooks/useContactAnimation";
 import { Alert, ArrowRight, Check } from "./Icons";
 
@@ -11,7 +10,7 @@ const EMAIL_ERROR = "Add the full address, e.g. name@company.com";
 function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
   return (
     <div className="field flex flex-col gap-2 md:gap-2.5">
-      <label htmlFor={id} className="label transition-colors duration-200">
+      <label htmlFor={id} className="label">
         {label}
       </label>
       <div className="relative">
@@ -53,7 +52,9 @@ export default function Contact() {
     >
       {/* The finished hero building, faint behind the form */}
       <div className="pointer-events-none absolute top-[150px] left-[40px] w-[440px] opacity-[0.08] md:top-10 md:left-[60%] md:w-[660px]">
-        <BuildingSvg decorative />
+        {/* Static file: same drawing, no hydration cost. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/building-finished.svg" alt="" width={660} height={520} loading="lazy" decoding="async" className="block h-auto w-full" />
       </div>
 
       <div className="gutter-x relative">

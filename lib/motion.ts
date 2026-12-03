@@ -23,3 +23,4 @@ export const MEDIA = {
 } as const;
 
 export type MediaConditions = { desktop: boolean; mobile: boolean; reduce: boolean };
+

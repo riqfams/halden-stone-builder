@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, type RefObject } from "react";
+import { useLayoutEffect, type RefObject } from "react";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
-import { DUR, EASE, MEDIA, type MediaConditions } from "@/lib/motion";
-import { GLASS_COUNT, GLASS_LEFT_COUNT, STOREYS } from "@/components/BuildingSvg";
+import { MEDIA, type MediaConditions } from "@/lib/motion";
 
 /** Scroll progress -> stage number (1..5). */
 function stageFor(p: number) {
@@ -17,167 +16,93 @@ function stageFor(p: number) {
 const GLOW_AT = 0.97;
 
 /**
- * Hero: load-in (grid + headline), pinned scroll assembly (scrubbed),
- * a time-based final glow, desktop tilt + hover lift, and the scroll cue.
+ * Hero.
+ * - The building assembly is pure CSS driven by one custom property, --p,
+ *   that this hook writes once per scroll frame (see BuildingSvg + globals.css).
+ *   That keeps start-up work near zero: no per-element tweens are created.
+ * - Load-in (grid + headline) is a CSS animation, so it runs before hydration.
+ * - At 97% the time-based glow is toggled with the .is-lit class (CSS transitions).
+ * - Desktop pointer devices: cursor tilt (±4°, lerp 0.08). Hover lift is CSS.
+ * - The scroll cue fades over the first 80px.
  */
 export function useHeroAnimation(rootRef: RefObject<HTMLElement | null>, onStage: (stage: number) => void) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-
     const mm = gsap.matchMedia();
 
     mm.add(MEDIA, (ctx) => {
       const { desktop, reduce } = ctx.conditions as MediaConditions;
-      const q = gsap.utils.selector(root);
 
-      const building = q("[data-hero-building]");
-      const words = q("[data-hero-word]");
-      const callouts = q("[data-callout]");
-      const cue = q("[data-cue]");
-
-      // ---------- Reduced motion: finished state, cross-fade only ----------
       if (reduce) {
-        gsap.set(building, { autoAlpha: 1 });
-        gsap.set(words, { autoAlpha: 1, y: 0 });
-        gsap.set(callouts, { autoAlpha: 1 });
+        root.style.setProperty("--p", "1");
+        root.classList.add("is-lit");
         onStage(5);
-        return;
+        return () => {
+          root.style.removeProperty("--p");
+          root.classList.remove("is-lit");
+        };
       }
 
-      // ---------- Initial (empty site) state ----------
-      gsap.set(q('[data-part="grid-line"]'), { strokeDashoffset: 1 });
-      gsap.set(q('[data-part="footprint"]'), { opacity: 0 });
-      gsap.set(q('[data-part="foundation"]'), { y: 24 });
-      gsap.set(q('[data-part="foundation-outline"]'), { strokeDashoffset: 1 });
-      gsap.set(q('[data-part="foundation-fill"]'), { opacity: 0 });
-      STOREYS.forEach((_, s) => {
-        gsap.set(q(`[data-part="col-${s}"]`), { strokeDashoffset: 1 });
-        gsap.set(q(`[data-part="slab-${s}"]`), { y: -16, opacity: 0 });
-      });
-      gsap.set(q('[data-part="glass"]'), { y: -10, opacity: 0 });
-      gsap.set(q('[data-part="lit"]'), { opacity: 0 });
-      gsap.set(q('[data-part="roof"]'), { y: -30, opacity: 0 });
-      gsap.set(q('[data-part="crown-glow"]'), { opacity: 0 });
-      gsap.set(q('[data-part="glow"]'), { opacity: 0 });
-      gsap.set(callouts, { autoAlpha: 0 });
-      gsap.set(building, { autoAlpha: 1 });
-      onStage(1);
+      let stage = 0;
+      let lit = false;
+      const apply = (progress: number) => {
+        root.style.setProperty("--p", progress.toFixed(4));
+        const next = stageFor(progress);
+        if (next !== stage) {
+          stage = next;
+          onStage(next);
+        }
+        const shouldLight = progress >= GLOW_AT;
+        if (shouldLight !== lit) {
+          lit = shouldLight;
+          root.classList.toggle("is-lit", lit);
+        }
+      };
 
-      // ---------- Load-in (time-based, 0–1.2s) ----------
-      const intro = gsap.timeline({ defaults: { ease: EASE.out } });
-      intro
-        .to(q('[data-part="grid-line"]'), { strokeDashoffset: 0, duration: 0.3, stagger: 0.04, ease: "none" }, 0)
-        .to(q('[data-part="footprint"]'), { opacity: 1, duration: DUR.base }, 0.8)
-        .fromTo(words, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: DUR.slow, stagger: 0.09 }, 0.2);
-
-      // ---------- Final glow (time-based, toggled by scroll) ----------
-      const glow = gsap
-        .timeline({ paused: true, defaults: { ease: EASE.out } })
-        .to(q('[data-part="glow"]'), { opacity: 1, duration: DUR.cinematic }, 0)
-        .to(q('[data-part="lit"]'), { opacity: 1, duration: DUR.slow }, 0.1)
-        .to(callouts, { autoAlpha: 1, duration: DUR.base, stagger: 0.12 }, 0.4);
-
-      // ---------- Scrubbed assembly (10 units = 100% of the pin) ----------
-      const tl = gsap.timeline({ defaults: { ease: "none" } });
-
-      // 0–2: foundation. Outline draws, then fill fades; group rises 24px.
-      tl.to(q('[data-part="foundation"]'), { y: 0, duration: 2 }, 0)
-        .to(q('[data-part="foundation-outline"]'), { strokeDashoffset: 0, duration: 1.2 }, 0)
-        .to(q('[data-part="foundation-fill"]'), { opacity: 1, duration: 0.8 }, 1.1);
-
-      // 2–5.5: three storeys. Columns grow back corner first, then the slab drops 16px.
-      const storeyLen = 3.5 / STOREYS.length;
-      STOREYS.forEach((_, s) => {
-        const start = 2 + s * storeyLen;
-        tl.to(
-          q(`[data-part="col-${s}"]`),
-          { strokeDashoffset: 0, duration: storeyLen * 0.45, stagger: { amount: storeyLen * 0.3 } },
-          start,
-        ).to(
-          q(`[data-part="slab-${s}"]`),
-          { y: 0, opacity: 1, duration: storeyLen * 0.25 },
-          start + storeyLen * 0.75,
-        );
-      });
-
-      // 5.5–8: glass, bay by bay, left to right, with a highlight sweep per facade.
-      const panelDur = 0.6;
-      const glassStagger = (2.5 - panelDur) / (GLASS_COUNT - 1);
-      tl.to(q('[data-part="glass"]'), { y: 0, opacity: 1, duration: panelDur, stagger: glassStagger }, 5.5);
-      const leftEnd = 5.5 + (GLASS_LEFT_COUNT - 1) * glassStagger + panelDur;
-      tl.fromTo(
-        q('[data-part="hl-left"]'),
-        { x: 0, y: 0, opacity: 0 },
-        { x: 180, y: 90, duration: leftEnd - 5.5, keyframes: { opacity: [0, 0.7, 0.7, 0] } },
-        5.5,
-      ).fromTo(
-        q('[data-part="hl-right"]'),
-        { x: 0, y: 0, opacity: 0 },
-        { x: 120, y: -60, duration: 8 - leftEnd, keyframes: { opacity: [0, 0.7, 0.7, 0] } },
-        leftEnd,
-      );
-
-      // 8–10: roof lowers 30px, crown lights.
-      tl.to(q('[data-part="roof"]'), { y: 0, opacity: 1, duration: 1.4 }, 8).to(
-        q('[data-part="crown-glow"]'),
-        { opacity: 1, duration: 0.8 },
-        9.2,
-      );
-
-      let stage = 1;
-      let glowOn = false;
-      const pin = ScrollTrigger.create({
+      // The section is tall and its stage is CSS-sticky, so no ScrollTrigger pin is needed
+      // (no pin-spacer, no position:fixed swap, no layout shift, stable on iOS Safari).
+      const st = ScrollTrigger.create({
         trigger: root,
         start: "top top",
-        end: desktop ? "+=300%" : "+=200%",
-        pin: true,
-        scrub: true,
-        animation: tl,
-        onUpdate: (self) => {
-          const next = stageFor(self.progress);
-          if (next !== stage) {
-            stage = next;
-            onStage(next);
-          }
-          if (self.progress >= GLOW_AT && !glowOn) {
-            glowOn = true;
-            glow.play();
-          } else if (self.progress < GLOW_AT && glowOn) {
-            glowOn = false;
-            glow.reverse();
-          }
-        },
+        end: "bottom bottom",
+        onUpdate: (self) => apply(self.progress),
+        onRefresh: (self) => apply(self.progress),
       });
+      apply(st.progress);
 
-      // ---------- Scroll cue fades out over the first 80px ----------
-      gsap.to(cue, {
-        opacity: 0,
+      // autoAlpha also sets visibility:hidden at 0, so the cue leaves the tab order once faded.
+      const cueTween = gsap.to(root.querySelectorAll("[data-cue]"), {
+        autoAlpha: 0,
         ease: "none",
         scrollTrigger: { start: 0, end: 80, scrub: true },
       });
 
-      // ---------- Desktop only: cursor tilt + hover lift ----------
       const cleanups: (() => void)[] = [];
-      if (desktop) {
+      if (desktop && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
         const tiltEl = root.querySelector<HTMLElement>("[data-tilt]");
         if (tiltEl) {
           gsap.set(tiltEl, { transformPerspective: 1200 });
           const target = { x: 0, y: 0 };
           const current = { x: 0, y: 0 };
+          let idle = true;
           const onMove = (e: PointerEvent) => {
             const r = root.getBoundingClientRect();
             target.y = ((e.clientX - r.left) / r.width - 0.5) * 8; // ±4deg
-            target.x = -((e.clientY - r.top) / r.height - 0.5) * 8;
+            target.x = -((e.clientY - Math.max(r.top, 0)) / window.innerHeight - 0.5) * 8;
+            idle = false;
           };
           const onLeave = () => {
             target.x = 0;
             target.y = 0;
+            idle = false;
           };
           const tick = () => {
+            if (idle) return;
             current.x += (target.x - current.x) * 0.08;
             current.y += (target.y - current.y) * 0.08;
             gsap.set(tiltEl, { rotationX: current.x, rotationY: current.y });
+            if (Math.abs(target.x - current.x) < 0.01 && Math.abs(target.y - current.y) < 0.01) idle = true;
           };
           root.addEventListener("pointermove", onMove);
           root.addEventListener("pointerleave", onLeave);
@@ -188,24 +113,14 @@ export function useHeroAnimation(rootRef: RefObject<HTMLElement | null>, onStage
             gsap.ticker.remove(tick);
           });
         }
-
-        q('[data-part="hover"]').forEach((el) => {
-          const enter = () => gsap.to(el, { y: -6, duration: DUR.base, ease: EASE.out, overwrite: "auto" });
-          const leave = () => gsap.to(el, { y: 0, duration: DUR.base, ease: EASE.out, overwrite: "auto" });
-          el.addEventListener("pointerenter", enter);
-          el.addEventListener("pointerleave", leave);
-          cleanups.push(() => {
-            el.removeEventListener("pointerenter", enter);
-            el.removeEventListener("pointerleave", leave);
-          });
-        });
       }
 
       return () => {
         cleanups.forEach((fn) => fn());
-        pin.kill();
-        glow.kill();
-        intro.kill();
+        st.kill();
+        cueTween.scrollTrigger?.kill();
+        root.style.removeProperty("--p");
+        root.classList.remove("is-lit");
       };
     });
 

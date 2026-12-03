@@ -7,10 +7,14 @@ export function setLenis(l: Lenis | null) {
   instance = l;
 }
 
-export function scrollToY(y: number) {
+export function getLenis() {
+  return instance;
+}
+
+export function scrollToY(y: number, immediate = false) {
   if (instance) {
-    instance.scrollTo(y, { duration: 1.1 });
+    instance.scrollTo(y, immediate ? { immediate: true, force: true } : { duration: 1.1 });
   } else {
-    window.scrollTo({ top: y, behavior: "auto" });
+    window.scrollTo({ top: y, behavior: "instant" });
   }
 }

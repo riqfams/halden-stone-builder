@@ -1,12 +1,17 @@
-import { useId } from "react";
+
 
 /*
  * Isometric line drawing of a three-storey building.
- * Pure geometry, rendered in its finished state (stage 5). The hero hook
- * (hooks/useHeroAnimation.ts) sets the initial "empty site" state and drives
- * each group; the contact section reuses it as a static, faint backdrop.
  *
- * Every animatable group carries a data-part attribute so hooks can select it.
+ * The whole assembly is driven by ONE inherited CSS custom property, --p
+ * (scroll progress 0..1, default 1 = finished). Each part declares its own
+ * window with --s (start) and --d (duration) and the shared classes in
+ * globals.css turn that into transform / opacity / stroke-dashoffset with
+ * calc() + clamp(). No per-element JavaScript runs at load; the hero hook only
+ * writes --p once per scroll frame.
+ *
+ * Stage windows (fraction of the pinned scroll):
+ *   foundation 0–0.20, columns + floors 0.20–0.55, glass 0.55–0.80, roof 0.80–1.00
  */
 
 const U = 30;
@@ -19,6 +24,7 @@ const p = (X: number, Y: number, Z: number): Pt => [
   +(OY + ((X + Y) * U) / 2 - Z * U).toFixed(1),
 ];
 const pts = (...ps: Pt[]) => ps.map(([x, y]) => `${x},${y}`).join(" ");
+const r = (n: number) => +n.toFixed(4);
 
 /** Visible faces of an axis-aligned box: X=max side, Y=max side, top. */
 function box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) {
@@ -29,9 +35,15 @@ function box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: num
   };
 }
 
+/** Inline custom properties for a part's animation window. */
+const win = (s: number, d: number, extra: Record<string, string | number> = {}) =>
+  Object.entries({ "--s": r(s), "--d": r(d), ...extra })
+    .map(([k, v]) => `${k}:${v}`)
+    .join(";");
+
 const CENTER: Pt = p(3, 2, 0);
 
-// Ground grid, sorted centre-outward so a plain stagger reads as "from the centre".
+// Ground grid, sorted centre-outward so the index-based load stagger reads "from the centre".
 const GRID = (() => {
   const lines: { a: Pt; b: Pt }[] = [];
   for (let Y = -3; Y <= 7; Y++) lines.push({ a: p(-3, Y, 0), b: p(9, Y, 0) });
@@ -44,7 +56,7 @@ const GRID = (() => {
 const FOOTPRINT = pts(p(0, 0, 0), p(6, 0, 0), p(6, 4, 0), p(0, 4, 0));
 const FOUNDATION = box(-0.2, 6.2, -0.2, 4.2, 0, 0.6);
 
-export const STOREYS: [number, number][] = [
+const STOREYS: [number, number][] = [
   [0.6, 2.6],
   [2.8, 4.8],
   [5.0, 7.0],
@@ -54,10 +66,19 @@ const COLUMN_GRID = [0, 2, 4, 6]
   .flatMap((X) => [0, 2, 4].map((Y) => ({ X, Y })))
   .sort((a, b) => a.X + a.Y - (b.X + b.Y)); // back corner first
 
-const FRAME = STOREYS.map(([z0, z1]) => ({
-  cols: COLUMN_GRID.map(({ X, Y }) => ({ a: p(X, Y, z0), b: p(X, Y, z1) })), // drawn bottom -> top
-  slab: box(-0.1, 6.1, -0.1, 4.1, z1, z1 + 0.2),
-}));
+const STOREY_LEN = 0.35 / STOREYS.length;
+const FRAME = STOREYS.map(([z0, z1], s) => {
+  const start = 0.2 + s * STOREY_LEN;
+  return {
+    cols: COLUMN_GRID.map(({ X, Y }, i) => ({
+      a: p(X, Y, z0), // drawn bottom -> top
+      b: p(X, Y, z1),
+      style: win(start + (i * STOREY_LEN * 0.3) / (COLUMN_GRID.length - 1), STOREY_LEN * 0.45),
+    })),
+    slab: box(-0.1, 6.1, -0.1, 4.1, z1, z1 + 0.2),
+    slabStyle: win(start + STOREY_LEN * 0.75, STOREY_LEN * 0.25, { "--y": "-16px" }),
+  };
+});
 
 // Glass: Y=4 facade (screen-left) and X=6 facade (screen-right), sorted left to right.
 const GLASS = (() => {
@@ -85,12 +106,14 @@ const GLASS = (() => {
   return panels.sort((a, b) => a.minX - b.minX);
 })();
 
-export const GLASS_COUNT = GLASS.length;
-export const GLASS_LEFT_COUNT = GLASS.filter((g) => g.facade === "left").length;
+const PANEL_D = 0.06;
+const GLASS_STAGGER = (0.25 - PANEL_D) / (GLASS.length - 1);
+const LEFT_COUNT = GLASS.filter((g) => g.facade === "left").length;
+const LEFT_END = 0.55 + (LEFT_COUNT - 1) * GLASS_STAGGER + PANEL_D;
 
 // Highlight sweep lines: a vertical edge that travels along each facade.
-const HL_LEFT = { a: p(0, 4, 0.6), b: p(0, 4, 7.0) }; // moves +X: (+30, +15) per unit
-const HL_RIGHT = { a: p(6, 4, 0.6), b: p(6, 4, 7.0) }; // moves -Y: (+30, -15) per unit
+const HL_LEFT = { a: p(0, 4, 0.6), b: p(0, 4, 7.0) }; // travels +X: (+180, +90)
+const HL_RIGHT = { a: p(6, 4, 0.6), b: p(6, 4, 7.0) }; // travels -Y: (+120, -60)
 
 const ROOF = box(-0.5, 6.5, -0.5, 4.5, 7.2, 7.55);
 const CROWN = box(1, 3.5, 0.8, 2.6, 7.55, 8.6);
@@ -101,147 +124,54 @@ export const CALLOUT_ANCHORS = {
   foundation: { left: (492 / 660) * 100, top: ((381 - 40) / 520) * 100 },
 };
 
-type Props = {
-  /** Faint, non-interactive copy (contact backdrop). */
-  decorative?: boolean;
-  className?: string;
-};
 
-export default function BuildingSvg({ decorative = false, className }: Props) {
-  const uid = useId().replace(/:/g, "");
-  const clipId = `glass-clip-${uid}`;
-  const part = (name: string) => (decorative ? {} : { "data-part": name });
+const ln = (a: Pt, b: Pt, attrs = "") => `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" ${attrs}/>`;
+const pg = (points: string, attrs = "") => `<polygon points="${points}" ${attrs}/>`;
+const boxFaces = (b: ReturnType<typeof box>, topFill?: string) =>
+  pg(b.right) + pg(b.left) + pg(b.top, topFill ? `fill="${topFill}"` : "");
 
-  return (
-    <svg
-      viewBox="0 40 660 520"
-      className={className}
-      style={{ display: "block", width: "100%", height: "auto", overflow: "visible" }}
-      {...(decorative
-        ? { "aria-hidden": true, focusable: false }
-        : {
-            role: "img",
-            "aria-label":
-              "Line drawing of a three-storey building assembling on a ground grid: foundation slab, columns and floor slabs, glass facade panels, and a roof with a lit crown.",
-          })}
-    >
-      <defs>
-        <clipPath id={clipId}>
-          {GLASS.map((g, i) => (
-            <polygon key={i} points={g.points} />
-          ))}
-        </clipPath>
-      </defs>
+/*
+ * The drawing is emitted as a markup string and injected with
+ * dangerouslySetInnerHTML: React then does not create (or hydrate) a fiber
+ * for each of the ~300 SVG nodes, which noticeably cuts start-up main-thread
+ * time on mobile. Nothing inside needs React: it is animated purely by CSS.
+ */
+export const BUILDING_SVG = `<svg viewBox="0 40 660 520" class="hs-svg" style="display:block;width:100%;height:auto;overflow:visible" role="img" aria-label="Line drawing of a three-storey building assembling on a ground grid: foundation slab, columns and floor slabs, glass facade panels, and a roof with a lit crown.">
+<defs><clipPath id="hs-glass-clip">${GLASS.map((g) => pg(g.points)).join("")}</clipPath></defs>
+<g data-part="glow" class="hs-lit-glow"><ellipse cx="330" cy="250" rx="210" ry="150" fill="#D9A441" opacity="0.16" style="filter:blur(60px)"/><ellipse cx="330" cy="420" rx="260" ry="60" fill="#D9A441" opacity="0.14" style="filter:blur(30px)"/></g>
+<g stroke="#EDE8E0" stroke-opacity="0.13" stroke-width="1" fill="none">${GRID.map((l, i) => ln(l.a, l.b, `class="hs-grid" style="--i:${i}" pathLength="1" stroke-dasharray="1"`)).join("")}</g>
+${pg(FOOTPRINT, 'class="hs-footprint" fill="none" stroke="#D9A441" stroke-width="1" stroke-dasharray="4 6"')}
+<g data-part="hover" class="hs-hover"><g class="hs-move" style="${win(0, 0.2, { "--y": "24px" })}">
+<g class="hs-fade" style="${win(0.11, 0.08)}" fill="#12120F" stroke="none">${boxFaces(FOUNDATION, "#161613")}</g>
+<g stroke="#D9A441" stroke-width="1" fill="none" stroke-linejoin="round">${[FOUNDATION.right, FOUNDATION.left, FOUNDATION.top]
+  .map((pt) => pg(pt, `class="hs-draw" style="${win(0, 0.12)}" pathLength="1" stroke-dasharray="1"`))
+  .join("")}</g>
+</g></g>
+${FRAME.map(
+  (storey) => `<g data-part="hover" class="hs-hover"><g stroke="#EDE8E0" stroke-width="1.2" fill="#0E0E0C" stroke-linejoin="round">${storey.cols
+    .map((c) => ln(c.a, c.b, `class="hs-draw" style="${c.style}" pathLength="1" stroke-dasharray="1"`))
+    .join("")}<g class="hs-rise" style="${storey.slabStyle}">${boxFaces(storey.slab, "#141411")}</g></g></g>`,
+).join("")}
+<g data-part="hover" class="hs-hover">
+<g stroke="#D9A441" stroke-opacity="0.75" stroke-width="0.8" fill="#D9A441" fill-opacity="0.06">${GLASS.map((g, i) =>
+  pg(g.points, `class="hs-rise" style="${win(0.55 + i * GLASS_STAGGER, PANEL_D, { "--y": "-10px" })}"`),
+).join("")}</g>
+<g data-part="lit" class="hs-lit-windows" fill="#D9A441" fill-opacity="0.2" stroke="none">${GLASS.filter((g) => g.lit)
+  .map((g) => pg(g.points))
+  .join("")}</g>
+<g clip-path="url(#hs-glass-clip)" stroke="#EDE8E0" stroke-width="2">${ln(HL_LEFT.a, HL_LEFT.b, `class="hs-sweep" style="${win(0.55, LEFT_END - 0.55, { "--dx": "180px", "--dy": "90px" })}"`)}${ln(
+  HL_RIGHT.a,
+  HL_RIGHT.b,
+  `class="hs-sweep" style="${win(LEFT_END, 0.8 - LEFT_END, { "--dx": "120px", "--dy": "-60px" })}"`,
+)}</g>
+</g>
+<g data-part="hover" class="hs-hover"><g class="hs-rise" style="${win(0.8, 0.14, { "--y": "-30px" })}" stroke="#EDE8E0" stroke-width="1.2" fill="#0E0E0C" stroke-linejoin="round">
+${boxFaces(ROOF, "#151512")}<g stroke="#D9A441">${boxFaces(CROWN, "#1A1A17")}</g>
+<g class="hs-fade" style="${win(0.92, 0.08)}" fill="#D9A441" fill-opacity="0.35" stroke="none">${boxFaces(CROWN)}</g>
+</g></g>
+</svg>`;
 
-      {/* Stage 5 glow (behind everything) */}
-      <g {...part("glow")}>
-        <ellipse cx="330" cy="250" rx="210" ry="150" fill="#D9A441" opacity="0.16" style={{ filter: "blur(60px)" }} />
-        <ellipse cx="330" cy="420" rx="260" ry="60" fill="#D9A441" opacity="0.14" style={{ filter: "blur(30px)" }} />
-      </g>
-
-      {/* Stage 1: ground grid + footprint */}
-      <g stroke="#EDE8E0" strokeOpacity="0.13" strokeWidth="1" fill="none">
-        {GRID.map((l, i) => (
-          <line
-            key={i}
-            {...part("grid-line")}
-            x1={l.a[0]}
-            y1={l.a[1]}
-            x2={l.b[0]}
-            y2={l.b[1]}
-            pathLength={1}
-            strokeDasharray="1"
-          />
-        ))}
-      </g>
-      <polygon
-        {...part("footprint")}
-        points={FOOTPRINT}
-        fill="none"
-        stroke="#D9A441"
-        strokeWidth="1"
-        strokeDasharray="4 6"
-      />
-
-      {/* Stage 2: foundation (outline + fill as separate layers) */}
-      <g {...part("hover")}>
-        <g {...part("foundation")}>
-          <g {...part("foundation-fill")} fill="#12120F" stroke="none">
-            <polygon points={FOUNDATION.right} />
-            <polygon points={FOUNDATION.left} />
-            <polygon points={FOUNDATION.top} fill="#161613" />
-          </g>
-          <g stroke="#D9A441" strokeWidth="1" fill="none" strokeLinejoin="round">
-            {[FOUNDATION.right, FOUNDATION.left, FOUNDATION.top].map((pt, i) => (
-              <polygon key={i} {...part("foundation-outline")} points={pt} pathLength={1} strokeDasharray="1" />
-            ))}
-          </g>
-        </g>
-      </g>
-
-      {/* Stage 3: columns and floor slabs, one group per storey */}
-      {FRAME.map((storey, s) => (
-        <g key={s} data-hover="" {...part("hover")}>
-          <g {...part(`storey-${s}`)} stroke="#EDE8E0" strokeWidth="1.2" fill="#0E0E0C" strokeLinejoin="round">
-            {storey.cols.map((c, i) => (
-              <line
-                key={i}
-                {...part(`col-${s}`)}
-                x1={c.a[0]}
-                y1={c.a[1]}
-                x2={c.b[0]}
-                y2={c.b[1]}
-                pathLength={1}
-                strokeDasharray="1"
-              />
-            ))}
-            <g {...part(`slab-${s}`)}>
-              <polygon points={storey.slab.right} />
-              <polygon points={storey.slab.left} />
-              <polygon points={storey.slab.top} fill="#141411" />
-            </g>
-          </g>
-        </g>
-      ))}
-
-      {/* Stage 4: glass panels + highlight sweep */}
-      <g {...part("hover")}>
-        <g stroke="#D9A441" strokeOpacity="0.75" strokeWidth="0.8" fill="#D9A441" fillOpacity="0.06">
-          {GLASS.map((g, i) => (
-            <polygon key={i} {...part("glass")} points={g.points} />
-          ))}
-        </g>
-        <g {...part("lit")} fill="#D9A441" fillOpacity="0.2" stroke="none">
-          {GLASS.filter((g) => g.lit).map((g, i) => (
-            <polygon key={i} {...part("lit-panel")} points={g.points} />
-          ))}
-        </g>
-        {!decorative && (
-          <g clipPath={`url(#${clipId})`} stroke="#EDE8E0" strokeWidth="2" opacity="1">
-            <line data-part="hl-left" x1={HL_LEFT.a[0]} y1={HL_LEFT.a[1]} x2={HL_LEFT.b[0]} y2={HL_LEFT.b[1]} opacity="0" />
-            <line data-part="hl-right" x1={HL_RIGHT.a[0]} y1={HL_RIGHT.a[1]} x2={HL_RIGHT.b[0]} y2={HL_RIGHT.b[1]} opacity="0" />
-          </g>
-        )}
-      </g>
-
-      {/* Stage 5: roof + crown */}
-      <g {...part("hover")}>
-        <g {...part("roof")} stroke="#EDE8E0" strokeWidth="1.2" fill="#0E0E0C" strokeLinejoin="round">
-          <polygon points={ROOF.right} />
-          <polygon points={ROOF.left} />
-          <polygon points={ROOF.top} fill="#151512" />
-          <g stroke="#D9A441">
-            <polygon points={CROWN.right} />
-            <polygon points={CROWN.left} />
-            <polygon points={CROWN.top} fill="#1A1A17" />
-          </g>
-          <g {...part("crown-glow")} fill="#D9A441" fillOpacity="0.35" stroke="none">
-            <polygon points={CROWN.right} />
-            <polygon points={CROWN.left} />
-            <polygon points={CROWN.top} />
-          </g>
-        </g>
-      </g>
-    </svg>
-  );
+/** The hero building. Static markup (see BUILDING_SVG); all motion is CSS driven by --p. */
+export default function BuildingSvg() {
+  return <div className="contents" dangerouslySetInnerHTML={{ __html: BUILDING_SVG }} />;
 }

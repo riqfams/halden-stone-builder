@@ -81,8 +81,8 @@ export default function Numbers() {
               }`}
             >
               <span className="label hidden text-amber! md:block">{s.index}</span>
-              <span className="font-serif text-[96px] leading-[0.82] tracking-[-0.03em] tabular-nums md:text-[clamp(96px,10.5vw,152px)]">
-                <span data-count data-to={s.to} data-decimals={s.decimals} data-suffix={s.suffix}>
+              <span className="flex h-[0.82em] items-baseline font-serif text-[96px] leading-[0.82] tracking-[-0.03em] tabular-nums md:text-[clamp(96px,10.5vw,152px)]">
+                <span data-count data-to={s.to} data-decimals={s.decimals} data-suffix={s.suffix} className="inline-block">
                   {s.to.toFixed(s.decimals)}
                   {s.suffix}
                 </span>
@@ -113,7 +113,7 @@ export default function Numbers() {
         <div data-divider aria-hidden="true" className="hidden h-px origin-left bg-line md:block" />
       </div>
 
-      <div aria-hidden="true" className="label overflow-hidden whitespace-nowrap">
+      <div aria-hidden="true" className="label h-20 overflow-hidden whitespace-nowrap md:h-[88px]">
         <div data-ticker className="flex h-20 w-max items-center will-change-transform md:h-[88px]">
           <TickerHalf />
           <TickerHalf />

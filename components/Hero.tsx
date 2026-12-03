@@ -20,8 +20,10 @@ export default function Hero() {
       ref={root}
       id="top"
       aria-labelledby="hero-title"
-      className="relative flex h-svh min-h-[640px] flex-col overflow-hidden bg-bg pt-[116px] md:block md:min-h-[720px] md:pt-0"
+      className="relative bg-bg motion-safe:h-[300svh] md:motion-safe:h-[400svh]"
     >
+      {/* Sticky stage: the section's extra height is the scroll distance (200svh mobile, 300svh desktop). */}
+      <div className="sticky top-0 flex h-svh min-h-[640px] flex-col overflow-hidden pt-[116px] md:block md:min-h-[720px] md:pt-0">
       {/* Label */}
       <div className="order-1 gutter-x flex flex-col gap-3 md:absolute md:left-0 md:top-[136px] md:gap-3.5">
         <span className="label">(01) — Design &amp; build since 1998</span>
@@ -31,7 +33,6 @@ export default function Hero() {
       {/* Building */}
       <div
         data-hero-building
-        data-reveal
         className="relative order-3 mx-auto mt-2 w-[min(108vw,calc((100svh-470px)*1.27))] md:absolute md:top-24 md:left-[calc(50%-var(--bw)*0.3158)] md:mt-0 md:w-(--bw)"
         style={{ "--bw": "min(760px, 52.8vw, calc((100svh - 220px) * 1.27))" } as CSSProperties}
       >
@@ -39,7 +40,7 @@ export default function Hero() {
           <BuildingSvg />
 
           {/* Stage 5 callouts (wide desktop only, where there is room for labels) */}
-          <div data-callout data-reveal className="pointer-events-none absolute inset-0 hidden xl:block">
+          <div data-callout className="pointer-events-none absolute inset-0 hidden xl:block">
             <span
               className="absolute flex h-3 w-3 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-amber"
               style={{ left: `${f.left}%`, top: `${f.top}%` }}
@@ -58,7 +59,7 @@ export default function Hero() {
               <span className="text-sm leading-snug text-ink">Low-iron glass in 3.2 m bays, timber mullions behind.</span>
             </span>
           </div>
-          <div data-callout data-reveal className="pointer-events-none absolute inset-0 hidden xl:block">
+          <div data-callout className="pointer-events-none absolute inset-0 hidden xl:block">
             <span
               className="absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-muted"
               style={{ left: `${fd.left}%`, top: `${fd.top}%` }}
@@ -83,11 +84,11 @@ export default function Hero() {
         id="hero-title"
         className="order-2 m-0 mt-5 px-[22px] font-serif text-[70px] leading-[0.86] font-normal tracking-[-0.025em] md:absolute md:bottom-[112px] md:left-[60px] md:mt-0 md:px-0 md:text-[clamp(96px,11.67vw,168px)]"
       >
-        <span data-hero-word data-reveal className="inline-block">We</span>{" "}
-        <span data-hero-word data-reveal className="inline-block">build</span>
+        <span className="hero-word inline-block" style={{ "--i": 0 } as CSSProperties}>We</span>{" "}
+        <span className="hero-word inline-block" style={{ "--i": 1 } as CSSProperties}>build</span>
         <br />
-        <span data-hero-word data-reveal className="inline-block">what</span>{" "}
-        <em data-hero-word data-reveal className="inline-block italic">lasts.</em>
+        <span className="hero-word inline-block" style={{ "--i": 2 } as CSSProperties}>what</span>{" "}
+        <em className="hero-word inline-block italic" style={{ "--i": 3 } as CSSProperties}>lasts.</em>
       </h1>
 
       {/* Stage + intro */}
@@ -100,7 +101,7 @@ export default function Hero() {
             {[1, 2, 3, 4, 5].map((n) => (
               <span
                 key={n}
-                className={`h-0.5 flex-1 transition-colors duration-200 ${n <= stage ? "bg-amber" : "bg-muted/35"}`}
+                className={`h-0.5 flex-1 ${n <= stage ? "bg-amber" : "bg-muted/35"}`}
               />
             ))}
           </div>
@@ -124,6 +125,7 @@ export default function Hero() {
           Scroll to build
         </a>
         <span className="label hidden md:block md:justify-self-end">Site 01 — Harbour District</span>
+      </div>
       </div>
     </section>
   );

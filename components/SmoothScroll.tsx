@@ -6,20 +6,27 @@ import { gsap, ScrollTrigger } from "@/lib/gsap";
 import { setLenis } from "@/lib/lenis";
 
 /**
- * Lenis smooth scroll, driven by GSAP's ticker so ScrollTrigger and Lenis stay
- * in sync. Skipped entirely when the user prefers reduced motion.
- * Also refreshes ScrollTrigger once fonts and images have loaded.
+ * Lenis smooth scroll (lives in the root layout so it persists across routes),
+ * driven by GSAP's ticker so ScrollTrigger and Lenis stay in sync. Skipped
+ * entirely when the user prefers reduced motion. Calls ScrollTrigger.refresh
+ * once, after both web fonts and the window load event have settled.
  */
 export default function SmoothScroll() {
   useEffect(() => {
-    const refresh = () => ScrollTrigger.refresh();
-    document.fonts?.ready.then(refresh);
-    if (document.readyState === "complete") refresh();
-    else window.addEventListener("load", refresh, { once: true });
+    const loaded = new Promise<void>((r) =>
+      document.readyState === "complete" ? r() : window.addEventListener("load", () => r(), { once: true }),
+    );
+    const fonts = document.fonts?.ready ?? Promise.resolve();
+    let cancelled = false;
+    Promise.all([loaded, fonts]).then(() => {
+      if (!cancelled) ScrollTrigger.refresh();
+    });
 
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce) {
-      return () => window.removeEventListener("load", refresh);
+      return () => {
+        cancelled = true;
+      };
     }
 
     const lenis = new Lenis({ lerp: 0.1, anchors: true });
@@ -30,7 +37,7 @@ export default function SmoothScroll() {
     gsap.ticker.lagSmoothing(0);
 
     return () => {
-      window.removeEventListener("load", refresh);
+      cancelled = true;
       gsap.ticker.remove(raf);
       lenis.destroy();
       setLenis(null);

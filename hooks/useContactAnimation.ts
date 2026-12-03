@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, type RefObject } from "react";
+import { useLayoutEffect, type RefObject } from "react";
 import { gsap } from "@/lib/gsap";
 import { DUR, EASE, MEDIA, type MediaConditions } from "@/lib/motion";
 
 /** Contact: headline reveals line by line through a mask; the amber full stop scales in last. */
 export function useContactAnimation(rootRef: RefObject<HTMLElement | null>) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root) return;
     const mm = gsap.matchMedia();

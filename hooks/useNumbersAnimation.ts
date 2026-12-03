@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, type RefObject } from "react";
-import { gsap } from "@/lib/gsap";
+import { useLayoutEffect, type RefObject } from "react";
+import { gsap, ScrollTrigger } from "@/lib/gsap";
 import { EASE, MEDIA, type MediaConditions } from "@/lib/motion";
 
 function format(v: number, decimals: number, suffix: string) {
@@ -13,7 +13,7 @@ function format(v: number, decimals: number, suffix: string) {
  * fading in after each number lands, and the material ticker drifting left.
  */
 export function useNumbersAnimation(rootRef: RefObject<HTMLElement | null>) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root) return;
     const mm = gsap.matchMedia();
@@ -46,6 +46,10 @@ export function useNumbersAnimation(rootRef: RefObject<HTMLElement | null>) {
       gsap.set(q("[data-vdivider]"), { scaleY: 0 });
       gsap.set(q("[data-stat-label]"), { opacity: 0, y: 8 });
       q("[data-count]").forEach((el) => {
+        // Lock the width of the final value first, so counting from 0 never shifts the layout.
+        // (the span is inline-block from the server markup, so only min-width changes here)
+        const h = el as HTMLElement;
+        h.style.minWidth = `${h.getBoundingClientRect().width}px`;
         el.textContent = format(0, Number(el.getAttribute("data-decimals") ?? 0), el.getAttribute("data-suffix") ?? "");
       });
 
@@ -89,11 +93,21 @@ export function useNumbersAnimation(rootRef: RefObject<HTMLElement | null>) {
       let tickerTween: gsap.core.Tween | null = null;
       if (ticker) {
         const half = ticker.scrollWidth / 2;
-        tickerTween = gsap.to(ticker, { x: -half, duration: half / 20, ease: "none", repeat: -1 });
+        tickerTween = gsap.to(ticker, { x: -half, duration: half / 20, ease: "none", repeat: -1, paused: true });
+        // Only run while the section is on screen (no per-frame work otherwise).
+        ScrollTrigger.create({
+          trigger: root,
+          start: "top bottom",
+          end: "bottom top",
+          onToggle: (self) => (self.isActive ? tickerTween?.play() : tickerTween?.pause()),
+        });
       }
 
       return () => {
         tickerTween?.kill();
+        q("[data-count]").forEach((el) => {
+          (el as HTMLElement).style.minWidth = "";
+        });
         q("[data-count]").forEach((el) => {
           el.textContent = format(
             Number(el.getAttribute("data-to")),

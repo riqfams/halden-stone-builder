@@ -5,12 +5,11 @@ import Projects from "@/components/Projects";
 import Numbers from "@/components/Numbers";
 import Contact from "@/components/Contact";
 import SiteFooter from "@/components/SiteFooter";
-import SmoothScroll from "@/components/SmoothScroll";
+import HomeScrollRestore from "@/components/HomeScrollRestore";
 
 export default function Page() {
   return (
     <>
-      <SmoothScroll />
       <Header />
       <main>
         <Hero />
@@ -20,6 +19,8 @@ export default function Page() {
         <Contact />
       </main>
       <SiteFooter />
+      {/* Must stay last: its layout effect runs after the section hooks. */}
+      <HomeScrollRestore />
     </>
   );
 }

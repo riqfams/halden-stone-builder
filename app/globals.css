@@ -175,3 +175,201 @@ html.lenis body {
     transition-duration: var(--dur-fast);
   }
 }
+
+/* ---------- Preloader (CSS only, ≤1.2s; shown once per session, never under reduced motion) ---------- */
+.preloader {
+  display: none;
+}
+.intro .preloader {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg);
+  pointer-events: none;
+  animation: preloader-out 350ms var(--ease-hs-out) 850ms forwards;
+}
+.intro .preloader path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: preloader-draw 750ms var(--ease-hs-out) 50ms forwards;
+}
+@keyframes preloader-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes preloader-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+/* ---------- Page transitions ---------- */
+/* Shared element (Calder card <-> case-study hero): ≤900ms, ease-out. */
+::view-transition-group(.morph) {
+  animation-duration: 800ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 400ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  /* No movement: the shared element just cross-fades in place. */
+  ::view-transition-group(*) {
+    animation: none;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 200ms;
+  }
+}
+/* Browsers without the View Transitions API: fade the new page in. */
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@supports not (view-transition-name: none) {
+  main {
+    animation: page-fade-in 400ms var(--ease-hs-out) both;
+  }
+}
+
+/* ---------- Hero building: assembly driven by one custom property --p (0..1) ---------- */
+/* Each part sets --s (start) and --d (duration) inline; default --p = 1 means finished. */
+:root {
+  --p: 1;
+}
+.intro-played {
+  --intro-delay: 950ms; /* hold load-in animations while the preloader is on screen */
+}
+.hs-draw {
+  stroke-dashoffset: calc(1 - clamp(0, (var(--p) - var(--s)) / var(--d), 1));
+}
+.hs-fade {
+  opacity: clamp(0, (var(--p) - var(--s)) / var(--d), 1);
+}
+.hs-move {
+  transform: translateY(calc((1 - clamp(0, (var(--p) - var(--s)) / var(--d), 1)) * var(--y)));
+}
+.hs-rise {
+  --t: clamp(0, (var(--p) - var(--s)) / var(--d), 1);
+  opacity: var(--t);
+  transform: translateY(calc((1 - var(--t)) * var(--y)));
+}
+.hs-sweep {
+  --t: clamp(0, (var(--p) - var(--s)) / var(--d), 1);
+  opacity: calc(0.7 * min(1, var(--t) * 4, (1 - var(--t)) * 4));
+  transform: translate(calc(var(--t) * var(--dx)), calc(var(--t) * var(--dy)));
+}
+
+/* Final glow (time-based, toggled by .is-lit at the end of the hero scroll) */
+#top .hs-lit-glow {
+  opacity: 0;
+  transition: opacity var(--dur-cinematic) var(--ease-hs-out);
+}
+#top .hs-lit-windows {
+  opacity: 0;
+  transition: opacity var(--dur-slow) var(--ease-hs-out) 100ms;
+}
+#top [data-callout] {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--dur-base) var(--ease-hs-out),
+    visibility 0s linear var(--dur-base);
+}
+#top.is-lit .hs-lit-glow,
+#top.is-lit .hs-lit-windows {
+  opacity: 1;
+}
+#top.is-lit [data-callout] {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity var(--dur-base) var(--ease-hs-out) 400ms,
+    visibility 0s;
+}
+#top.is-lit [data-callout] + [data-callout] {
+  transition-delay: 520ms;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Before JS runs, the hero starts as an empty site (never flashes the finished building). */
+  .js #top {
+    --p: 0;
+  }
+  /* Load-in: grid draws centre-outward (40ms stagger), footprint fades, headline rises word by word (90ms stagger). */
+  .js #top .hs-grid {
+    animation: hs-grid-in 300ms linear both;
+    animation-delay: calc(var(--intro-delay, 0ms) + var(--i) * 40ms);
+  }
+  .js #top .hs-footprint {
+    animation: hs-fade-in var(--dur-base) var(--ease-hs-out) both;
+    animation-delay: calc(var(--intro-delay, 0ms) + 800ms);
+  }
+  .js .hero-word {
+    animation: hs-word-in var(--dur-slow) var(--ease-hs-out) both;
+    animation-delay: calc(var(--intro-delay, 0ms) + 200ms + var(--i) * 90ms);
+  }
+}
+/* Desktop pointer devices: hovering a building part lifts it 6px. */
+@media (hover: hover) and (pointer: fine) and (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+  #top .hs-hover {
+    transition: transform var(--dur-base) var(--ease-hs-out);
+  }
+  #top .hs-hover:hover {
+    transform: translateY(-6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #top .hs-lit-glow,
+  #top .hs-lit-windows {
+    opacity: 1;
+  }
+  #top [data-callout] {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+@keyframes hs-grid-in {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes hs-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes hs-word-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+/* ---------- Story: initial state before the first scroll (motion allowed) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .js [data-statement]:not(:first-child) [data-line] {
+    transform: translateY(100%);
+  }
+  .js [data-statement]:not(:first-child) [data-sub] {
+    opacity: 0;
+  }
+}
+
+/* ---------- Below-the-fold sections: skip layout/paint until near the viewport ---------- */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 160px;
+}
