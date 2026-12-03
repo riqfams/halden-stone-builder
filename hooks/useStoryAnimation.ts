@@ -41,7 +41,13 @@ export function useStoryAnimation(rootRef: RefObject<HTMLElement | null>, onInde
           .to(items[from], { autoAlpha: 0, duration: DUR.fast });
         // Incoming: line rises through its mask, sub-line 200ms later.
         gsap.set(items[to], { autoAlpha: 1, y: 0, overwrite: "auto" });
-        gsap.fromTo(lines[to], { yPercent: 100 }, { yPercent: 0, duration: DUR.slow, ease: EASE.out, overwrite: "auto" });
+        // y: 0 matters: GSAP parses the CSS start state (translateY(100%)) into a pixel `y`,
+        // which would otherwise stay on top of yPercent and leave the word stuck under its mask.
+        gsap.fromTo(
+          lines[to],
+          { yPercent: 100, y: 0 },
+          { yPercent: 0, y: 0, duration: DUR.slow, ease: EASE.out, overwrite: "auto" },
+        );
         gsap.fromTo(subs[to], { opacity: 0 }, { opacity: 1, duration: DUR.base, delay: 0.2, ease: EASE.out, overwrite: "auto" });
       };
 
